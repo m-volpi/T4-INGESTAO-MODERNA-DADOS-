@@ -130,6 +130,15 @@ cardinalidade fixa: a leitura da watermark (`.limit(1)`) e a agregação de
 máximo (uma linha). O que o R2 proíbe é materializar coleções inteiras no
 driver; trazer uma única linha de volta é o uso correto da API.
 
+#### Primeira carga de uma coleção incremental
+
+No `control_ingestion_log`, `comments` aparece com `load_type = full` na
+primeira execução, embora esteja configurada como `incremental` em
+`config/collections.json`. Não é inconsistência: sem watermark anterior, o
+filtro da origem é vazio e a carga é, de fato, completa. A coluna registra o
+que **aconteceu** na execução, não o que está configurado. A partir da segunda
+execução a coleção passa a `incremental`, usando a marca gravada pela primeira.
+
 ### Exceções à fidelidade da Bronze (R6)
 
 A Bronze preserva o documento como veio. Três campos são a exceção, excluídos
