@@ -90,7 +90,8 @@ with MongoExtractor(
 
                 # PARTIAL e FAILED não avançam a watermark (get_last_watermark só lê
                 # SUCCESS), então a coleção é relida a partir da última marca boa.
-                divergencia_pct = abs(qtd_origem - qtd_gravada) / qtd_origem * 100 if qtd_origem else 0.0
+                faltando = max(0, qtd_origem - qtd_gravada)
+                divergencia_pct = faltando / qtd_origem * 100 if qtd_origem else 0.0
                 if divergencia_pct == 0:
                     status = "SUCCESS"
                 else:
