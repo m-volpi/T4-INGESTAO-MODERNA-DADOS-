@@ -58,7 +58,7 @@ def get_last_watermark(
     collection: str,
     control_table: str = "bronze.control_ingestion_log",
 ) -> Optional[str]:
-    """Recupera o último watermark_final bem-sucedido/parcial da coleção."""
+    """Recupera o último watermark_final bem-sucedido da coleção."""
     if not spark.catalog.tableExists(control_table):
         return None
 
@@ -66,7 +66,7 @@ def get_last_watermark(
         spark.table(control_table)
         .filter(
             (F.col("collection") == collection)
-            & (F.col("status").isin("SUCCESS", "PARTIAL"))
+            & (F.col("status") == "SUCCESS")
             & (F.col("watermark_final").isNotNull())
         )
         .orderBy(F.col("end_time").desc_nulls_last(), F.col("start_time").desc())

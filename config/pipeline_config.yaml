@@ -1,0 +1,24 @@
+source:
+  database: sample_mflix
+  source_path: mongodb_atlas
+  secret_scope: conn-db
+  secret_key: cnn-mongodb-sampleflix
+  client_options:
+    appName: databricks-mflix-ingestion
+    serverSelectionTimeoutMS: 15000
+    socketTimeoutMS: 300000
+    maxPoolSize: 10
+    retryReads: true
+  retry:
+    max_attempts: 5
+    initial_backoff: 1.0
+    multiplier: 2.0
+    max_backoff: 30.0
+    jitter: true
+
+destination:
+  catalog: t4_ingestao_moderna
+  landing_schema: landing
+  landing_volume: mflix
+  bronze_schema: bronze
+  control_table: control_ingestion_log
