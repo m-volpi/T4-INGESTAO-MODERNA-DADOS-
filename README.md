@@ -50,11 +50,104 @@ MongoDB sample_mflix  →  Landing (JSONL no Volume)  →  Bronze (Delta)  →  
 
 ### Boas práticas de uso de recursos (R2)
 
-> Mínimo de **quatro** técnicas, cada uma com justificativa. *TODO (P1)*
+Seis técnicas implementadas em `src/extractor.py`. Os números abaixo vêm das
+execuções registradas em `bronze.control_ingestion_log` (13/12/2026).
+
+**1. Leitura em fatias, sem materialização**
+
+O cursor do MongoDB é consumido com `itertools.islice` em fatias de
+`records_per_file`, e cada fatia é gravada antes de a próxima ser lida. Em
+momento algum a coleção inteira existe em memória — o pico do driver é o
+tamanho de uma fatia, não o da coleção.
+
+Não há `list(cursor)`, `collect()` nem `toPandas()` no módulo de extração. A
+alternativa comum (`docs = [d for d in cursor]`) carregaria os 50.323
+documentos de `comments` no driver de uma vez; com a leitura em fatias, o
+mesmo volume é processado em 6 arquivos de no máximo 10.000 documentos.
+
+**2. Projection pushdown**
+
+Campos são descartados **na origem**, via projeção por exclusão no `find()`,
+não depois de trafegarem. O caso mais significativo é
+`embedded_movies.plot_embedding`: 1.500 documentos × ~1.536 floats ≈ 18 MB que
+nunca saem do servidor. A coleção inteira foi extraída em 0,784 s.
+
+A projeção é **sempre por exclusão** (`{campo: 0}`), nunca por inclusão. Uma
+lista de inclusão descartaria em silêncio qualquer campo novo que aparecesse na
+origem — inaceitável numa camada que precisa ser fiel ao que veio (R6). Por
+exclusão, só sai o que foi retirado deliberadamente, e cada exclusão está
+justificada na seção seguinte.
+
+**3. Filtro de watermark aplicado na origem**
+
+A cláusula `$gt` da carga incremental vai dentro do `find()`, de modo que o
+MongoDB resolve o filtro e só os documentos novos trafegam. A segunda execução
+de `comments` leu **0 documentos em 0,831 s** — contra 50.323 documentos da
+primeira. Filtrar no Spark, depois de transferir, custaria o tráfego completo a
+cada execução.
+
+O tipo do campo importa e é parametrizado por coleção
+(`config/collections.json`): `comments.date` é ISODate e exige `datetime` no
+filtro; `movies.lastupdated` é string e usa comparação lexicográfica. Passar
+uma string num campo ISODate **não gera erro** — o MongoDB compara tipos BSON
+distintos e devolve zero documentos. Seria uma carga incremental falhando em
+silêncio, e por isso o `watermark_type` é explícito na configuração.
+
+**4. Reuso de conexão (pooling)**
+
+Um único `MongoClient` é criado por execução e reaproveitado nas 6 coleções. O
+cliente mantém um pool de conexões próprio, então as seis extrações
+compartilham o mesmo handshake TCP/TLS e a mesma autenticação. A conexão é
+preguiçosa: nada é aberto na construção, só na primeira operação de rede.
+
+**5. Retry com backoff exponencial e jitter**
+
+Chamadas de rede são decoradas com `@with_retry`, que espera
+`initial_backoff × multiplier^tentativa`, limitado por `max_backoff`, com *full
+jitter* para que execuções concorrentes não voltem todas no mesmo instante.
+
+Apenas três exceções são re-tentadas — `AutoReconnect`, `NetworkTimeout` e
+`ServerSelectionTimeoutError` — porque são falhas transitórias. Erro de query,
+de permissão ou de lógica propaga de imediato: re-tentar só atrasaria a falha e
+esconderia o defeito.
+
+Na leitura, o retry é **retomável**: o cursor é ordenado por `_id` e, numa
+queda de rede, reabre a partir do último documento efetivamente gravado em
+disco. A fatia interrompida é relida inteira, sem perda e sem duplicação.
+
+**6. Controle do tamanho dos arquivos na landing**
+
+`records_per_file` é definido por coleção, para equilibrar o número de arquivos
+contra o tamanho de cada um — o problema de *small files* a jusante é tão caro
+quanto arquivos grandes demais. `comments` usa 10.000 registros por arquivo
+(6 arquivos), `movies` 5.000 (5 arquivos) e `embedded_movies` 2.000, por serem
+documentos largos.
+
+#### Sobre os `collect()` da camada de controle
+
+`src/control.py` usa `.collect()` em dois pontos, ambos sobre resultados de
+cardinalidade fixa: a leitura da watermark (`.limit(1)`) e a agregação de
+máximo (uma linha). O que o R2 proíbe é materializar coleções inteiras no
+driver; trazer uma única linha de volta é o uso correto da API.
 
 ### Exceções à fidelidade da Bronze (R6)
 
-> Campos excluídos da projection e por quê. *TODO (P1/P2)*
+A Bronze preserva o documento como veio. Três campos são a exceção, excluídos
+na projeção da origem:
+
+| Campo | Coleção | Motivo |
+|---|---|---|
+| `password` | `users` | Hash bcrypt. Sem valor analítico, e replicar hash de senha para o data lake amplia a superfície de exposição sem contrapartida |
+| `jwt` | `sessions` | Token de sessão é credencial ativa, não dado analítico |
+| `plot_embedding` | `embedded_movies` | ~18 MB de vetores (1.500 × ~1.536 floats) sem uso no escopo do trabalho. Custo de memória e tráfego desproporcional |
+
+As duas primeiras são decisões de **segurança**; a terceira, de **custo**. Em
+um cenário real em que os embeddings fossem necessários, a exclusão seria
+revista — ela é consequência do escopo, não uma regra permanente.
+
+Nenhum outro campo é descartado. `fullplot` e `poster`, por exemplo, são
+grandes e pouco usados, mas descartá-los seria conveniência, não necessidade —
+e é exatamente o que o R6 proíbe.
 
 ### Limiares de reconciliação (R8)
 
