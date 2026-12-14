@@ -263,6 +263,11 @@ class MongoExtractor:
         Retorna {"qtd_lida", "qtd_arquivos", "watermark_final"}. Sem documentos,
         não escreve nada e devolve o watermark de entrada.
         """
+        if watermark_field and projection and watermark_field.split(".")[0] in projection:
+            raise ValueError(
+                f"campo de watermark '{watermark_field}' não pode estar na projection: "
+                "sem ele a marca nunca avança e a carga incremental vira full silenciosa"
+            )
         if os.path.isdir(landing_path) and any(
             name.startswith("part-") and name.endswith(".jsonl.gz") for name in os.listdir(landing_path)
         ):
