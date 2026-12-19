@@ -93,10 +93,79 @@ Ninguém precisa re-decidir isso. Se discordar, leve ao grupo antes de mudar.
 
 ---
 
-## Regras de git
+## Como trabalhar no git (pelo Databricks)
 
-1. Cada um na sua branch (`feat/extracao`, `feat/bronze`, `feat/controle`, `feat/silver-docs`), PR para a `main`.
-2. **Nunca "Squash and merge".** O squash atribui tudo a quem clicou no botão e apaga o histórico individual que a nota exige. Use *merge commit* ou *rebase and merge*.
-3. Antes de cada push, confira que não vazou credencial:
-   `git log -p upstream/main..HEAD | grep "^+" | grep -nE "://[^/ ]*:[^@ ]*@"`
-4. Arquivos compartilhados (`config/`, `README.md`): dono é **P3**. Os outros pedem a alteração.
+Ninguém precisa de terminal. Tudo é feito pelo **painel de Git** da Git folder —
+o botão com o nome da branch, no topo do notebook.
+
+### Toda vez que você for começar a trabalhar
+
+**1. Confira em qual branch você está.** O nome aparece no topo. Já aconteceu de
+alguém abrir o Databricks e estar na branch de outra pessoa sem perceber.
+
+**2. Se estiver na `main`, troque para a sua branch.** Nunca trabalhe direto na
+`main` — ela é o que será entregue ao professor.
+
+**3. Clique em `Pull`.** Isso traz o que os outros já enviaram. Pular esse passo
+é a causa número um de conflito.
+
+### Enquanto trabalha
+
+Edite normalmente. O Databricks salva sozinho, mas **salvar não é commitar** —
+enquanto você não fizer Commit & Push, ninguém mais enxerga seu trabalho.
+
+### Quando terminar um pedaço
+
+**1. Abra o painel de Git.** Ele lista os arquivos que você alterou.
+
+**2. Olhe a lista antes de confirmar.** Se aparecer arquivo que você não mexeu,
+desmarque. É comum o `%pip` sujar o cabeçalho de um notebook sem você querer.
+
+**3. Escreva a mensagem** dizendo o que mudou, não o que você fez.
+Bom: `Corrige leitura da watermark na carga incremental`.
+Ruim: `ajustes`, `teste`, `update`.
+
+**4. Commit & Push.** O código vai para a **sua** branch no GitHub, não para a
+`main`.
+
+### Para integrar na `main`
+
+No GitHub: **Pull requests → New pull request**, base `main`, compare a sua branch.
+
+> ⚠️ **A armadilha mais perigosa do projeto.** Nosso repositório é um *fork* do
+> repositório do professor. Quando você abre um PR, o GitHub preenche o destino
+> com o repositório **dele** por padrão. Confira sempre os dois campos do topo:
+>
+> ```
+> base repository: m-volpi/T4-INGESTAO-MODERNA-DADOS-   <- tem que ser este
+> head repository: m-volpi/T4-INGESTAO-MODERNA-DADOS-
+> ```
+>
+> Se aparecer `leivio` no primeiro campo, troque antes de criar. Senão você
+> manda uma entrega parcial para o professor sem querer.
+
+### Na hora de mergear
+
+Use **"Create a merge commit"**. Nunca **"Squash and merge"**.
+
+O squash junta todos os commits em um só, assinado por quem clicou no botão. A
+nota do trabalho é auditada por `git log --author` de cada integrante — o squash
+apagaria a contribuição de quem escreveu o código.
+
+### Se aparecer conflito
+
+**Pare e avise no grupo.** Conflito acontece quando duas pessoas mexem na mesma
+parte do mesmo arquivo. Resolver errado apaga o trabalho de alguém. É sempre mais
+rápido combinar com a outra pessoa do que tentar adivinhar qual versão fica.
+
+### Nunca commite credencial
+
+Senha, URI de conexão ou token no código custa ponto automaticamente, e apagar
+depois não resolve — fica no histórico. Credencial vai no secret scope, e no
+código só entra `dbutils.secrets.get(...)`.
+
+### Regras do grupo
+
+- Uma branch por frente: `p1_extracao`, `p2_bronze`, `p3_control_reconciliation`, `p4_tests_silver`
+- Nada direto na `main`: sempre branch + PR
+- Arquivos compartilhados (`config/`, `README.md`): avise no grupo antes de mexer
