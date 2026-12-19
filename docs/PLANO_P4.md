@@ -1,88 +1,57 @@
-# Plano de trabalho — P4 (Silver, testes e documentação)
+# Plano e status de execução — P4 (Silver, testes e documentação)
 
-Este documento cruza a divisão de tarefas do grupo, o enunciado do professor e o estado atual do repositório na branch `p4_tests_silver`. “Pode fazer agora” significa que a atividade pode avançar sem depender de execução Databricks ou de código ainda não entregue pelas outras frentes; não significa que todas as dependências locais já existam.
+Atualizado a partir do notebook Genie Code anexado pelo usuário (execução reportada em 19/12/2026) e dos artefatos portados para este branch. As métricas Databricks são reproduzidas do output persistido no notebook e não foram reexecutadas localmente.
 
-## Atualização após resultados do Genie Code — 19/12/2026
+## Decisão de P2/P3
 
-Foi analisado o notebook `P4 Silver dev — transformações e testes unitários (mflix).ipynb`, executado no Databricks com compute serverless. Os resultados abaixo são evidência reportada pelo output salvo no notebook; o notebook não foi executado novamente nesta máquina.
+P2/P3 confirmaram que a estrutura atual da Bronze e a organização do projeto Databricks serão mantidas. A P4 deve adaptar Silver ao schema efetivo; não deve exigir remodelagem para `VARIANT` ou `_record_hash`. A Bronze observada é inferida/achatada pelo loader, possui `_source_id` e colunas de linhagem. O destino Silver materializado neste trabalho é de desenvolvimento; o nome de produção continua a ser decidido pelo grupo.
 
-### Atividades P4 já realizadas no Databricks
+## Escopo e resultado por entregável
 
-- Desenvolvidas funções Spark provisórias, puras e determinísticas: `flatten_imdb_tomatoes`, `dedup_latest`, `explode_to_rows` e `split_valid`.
-- Executados **11 testes unitários: 11 PASS, 0 FAIL**. Abrangem flatten e nulos aninhados, arrays `cast`/`genres` vazios, nulos e preenchidos, elemento nulo em array, deduplicação pelo `_source_id` mais recente, linhagem, entrada vazia, chaves ausentes/vazias e fluxo integrado.
-- Inspecionada em modo somente leitura a tabela `t4_ingestao_moderna.bronze.movies`: 23.539 linhas; 23.539 chaves `_source_id` distintas; zero chaves nulas/vazias; zero registros encaminhados à saída de inválidos/quarentena; após dedup + flatten permaneceram 23.539 linhas.
-- Medidas expansões in-memory independentes: `cast` gerou 91.346 linhas e `genres` 49.897. Na saída deduplicada, `cast`: 390 nulos, 0 arrays vazios, 23.149 preenchidos; `genres`: 116 nulos, 0 vazios, 23.423 preenchidos.
-- Nenhuma tabela foi escrita; **a Silver não foi materializada**.
-
-### Decisão provisória e incompatibilidade que bloqueia a materialização
-
-O notebook observou que a Bronze real já está achatada por `inferSchema` no loader e não contém `_record_hash` nem campo bruto `VARIANT`, divergindo da decisão registrada em `docs/TAREFAS.md` (documento bruto como `VARIANT` + JSON e idempotência por `(_source_id`, `_record_hash)`). O contrato formal da P3 também não foi publicado. Portanto, os nomes/transformações do notebook são provisórios e não devem ser tratados como contrato final sem alinhamento com P2/P3.
-
-Proposta do notebook para evitar produto cartesiano ao explodir os dois arrays: `silver.movies` 1:1 por filme, com arrays preservados, e tabelas filhas `silver.movies_cast` e `silver.movies_genres`. Esta proposta ainda requer aprovação/alinhamento com o grupo.
-
-### Próximas integrações no Git
-
-1. Portar as funções e os testes do notebook para módulos versionados (`src/` e `tests/`) mantendo fixtures sintéticas e sem credenciais; o notebook anexado continua sendo a evidência de execução Databricks.
-2. Solicitar a P3 o contrato de colunas oficial e discutir com P2 a divergência do schema Bronze antes de fixar o job Silver.
-3. Após acordo, implementar `jobs/silver_job.py` de forma idempotente, em destino de desenvolvimento aprovado, e validar a estratégia de chave/seleção de registro.
-4. Ainda não existem evidências das três execuções completas de ingestão exigidas (full, incremental sem novidades, incremental com novidades). Os números deste notebook são validação in-memory da Bronze já existente, não substituem essas evidências.
-5. Atualizar o diagrama e documentação final somente após confirmar o contrato e a arquitetura real com P1/P2/P3. O README permanece sob titularidade P3, conforme regras do grupo.
-
-## Escopo sob responsabilidade da P4
-
-Conforme `docs/TAREFAS.md`, a missão da P4 é demonstrar que a pipeline funciona e explicar suas escolhas. Entregáveis atribuídos:
-
-- `tests/`: testes automatizados, incluindo transformações e, quando disponíveis, geração de hash/watermark.
-- `README.md`: arquitetura, justificativas técnicas, instruções de execução e limitações.
-- `docs/ARQUITETURA.md`: diagrama e descrição coerentes com a implementação real.
-- `docs/evidencias/`: evidências das execuções obrigatórias.
-- `jobs/silver_job.py`: camada Silver; bônus do trabalho propõe normalizar `movies`, explodindo `cast`/`genres`, achatando `imdb`/`tomatoes`, deduplicando por `_source_id` e selecionando o registro mais recente.
-- `CONTRIBUICOES.md`: registrar contribuições e histórico individual antes da entrega; o preenchimento é colaborativo e os dados pessoais devem ser fornecidos pelos próprios membros.
-
-O enunciado também lista três bônus relacionados: Silver (+4), testes automatizados (+3), observabilidade (+3) e orquestração (+4). A divisão P4 cita Silver e testes; dashboard/observabilidade é explicitamente entrega P3. A orquestração não está atribuída com clareza à P4, então alinhar com o grupo antes de assumir essa responsabilidade.
-
-## O que é possível fazer agora
-
-Estado do checkout Git observado antes da integração dos resultados do Genie Code:
-
-- Existem o enunciado (`trabalho_final_ingestao_moderna.md`), a divisão detalhada (`docs/TAREFAS.md`), as notas do dataset e os esqueletos de README e arquitetura.
-- `src/control.py` e `src/reconciliation.py` existem; além disso, o notebook do Genie Code confirma que há uma Bronze `t4_ingestao_moderna.bronze.movies` acessível no workspace Databricks.
-- As pastas `tests/`, `jobs/` e `docs/evidencias/` existem apenas como diretórios-placeholder (`.gitkeep`). Não há ainda testes, `jobs/silver_job.py`, extractor, loader, schemas/configuração, tabelas Bronze, nem evidências de execução no checkout observado.
-- O README marca itens técnicos como TODO. Porém, `docs/TAREFAS.md` diz que `README.md` e `config/` são compartilhados e pertencem à P3: a P4 deve preparar conteúdo e solicitar que P3 incorpore as alterações, ou obter um acordo explícito do grupo antes de editar diretamente o README.
-
-Com os resultados do Genie Code, já foi possível executar no Databricks testes de unidade e validação somente leitura da Bronze. No repositório Git ainda é possível avançar em:
-
-1. Ler `src/control.py` e `src/reconciliation.py`, documentar contratos observáveis e preparar testes unitários desses módulos/funções puros; executar os testes só quando as dependências disponíveis permitirem.
-2. Definir a especificação da Silver (colunas de saída, regras de flatten/explode, deduplicação, política de nulos e preservação da linhagem) como proposta, sem assumir nomes de colunas diferentes dos contratos publicados por P3.
-3. Escrever/atualizar `docs/ARQUITETURA.md` como diagrama proposto e descrição claramente identificada como pendente de confirmação; substituir pela arquitetura real quando P1/P2/P3 entregarem o fluxo implementado.
-4. Preparar para P3 os textos de justificativa e instruções do README. A tabela de decisões precisa explicar o porquê das escolhas — não apenas listar decisões — e refletir a implementação efetiva.
-5. Preparar a estrutura para evidências, mas sem fabricar capturas ou resultados.
-
-## O que ainda não pode ser concluído (dependências)
-
-| Atividade | Bloqueio atual | Condição para concluir |
+| Entregável | Resultado/status | Artefato ou evidência |
 |---|---|---|
-| Testes de ponta a ponta da ingestão | Notebook P4 validou a Bronze `movies` e transformações in-memory, mas não executou o fluxo Mongo → Landing → Bronze | P1/P2/P3 disponibilizarem jobs/interfaces e executar cenários coordenados |
-| Testes de contrato com nomes oficiais | `src/schemas.py`/contrato P3 não está publicado no Git; o próprio notebook marca suas funções como provisórias | P3 publicar schema/contrato e alinhar discrepância do schema Bronze com P2 |
-| Job Silver e materialização | Notebook não escreveu tabelas; `_record_hash`, JSON/VARIANT bruto e contrato formal estão ausentes da Bronze observada | Acordo P2/P3 sobre contrato e destino; aprovação de escrita em tabela de desenvolvimento; então implementar e executar job idempotente |
-| Validar regras Silver sobre dados reais | Foram medidos dedup/flatten e expansão dos arrays por processamento in-memory, não materialização ou validação pós-escrita | Materializar após alinhamento; validar contagens/chaves/linhagem da Silver gravada |
-| As três evidências obrigatórias | Dependem de execução real: full inicial; incremental sem novidades (`qtd_lida_origem = 0`, `SUCCESS`); incremental com novos dados sem duplicar antigos | Pipeline operacional no Databricks e autorização/acesso à fonte e workspace; salvar saída/capturas reais em `docs/evidencias/` |
-| Diagrama final e instruções definitivas | Há evidência de uma Bronze real, mas divergente da arquitetura/schema acordados; documentação Git ainda é template | Resolver discrepância e conferir implementação, destinos, gatilhos, formatos, tabelas e parâmetros com as demais frentes |
-| Edição direta do README compartilhado | Regras de `docs/TAREFAS.md`: arquivos compartilhados, inclusive `README.md`, pertencem à P3 | P3 incorporar o texto da P4 ou o grupo acordar outra titularidade |
-| Fechar `CONTRIBUICOES.md` | Nomes, matrículas e commits dos membros ainda estão em branco | Cada membro informar seus dados e contribuições; completar com `git log` ao final |
+| Transformações Silver | Portadas: flatten de `imdb`/`tomatoes`, split de chaves, dedup pelo mais recente, explode individual de arrays | `src/silver.py` |
+| Job Silver | Portado como job Databricks somente para schema aditivo `silver_dev_p4` | `jobs/silver_job.py` |
+| Tabelas Silver | Materializadas em `t4_ingestao_moderna.silver_dev_p4`: `movies`, `movies_cast`, `movies_genres`, `quarantine_movies` | Notebook Genie Code + [relatório](./evidencias/RELATORIO_P4_GENIE_CODE.md) |
+| Testes | Genie Code reporta 11/11 PASS em compute serverless. Portados testes pytest; **arquivo versionado ainda não foi executado localmente** | `tests/test_silver.py` |
+| Arquitetura | Atualizada com fluxo observado e distinção entre implementado/proposto | `docs/ARQUITETURA.md` |
+| README | Conteúdo P4 preparado em draft; integração é feita com P3 por ser arquivo compartilhado | `docs/README_P4_DRAFT.md` |
+| Evidências de ingestão | Full e incremental sem novidades encontrados no control log; incremental com novidades ausente | `docs/evidencias/RELATORIO_P4_GENIE_CODE.md` |
+| Observabilidade (+3) | Agregações do control log executadas; dashboard AI/BI não criado | Proposta no notebook Genie Code |
+| Orquestração (+4) | Proposta de Lakeflow job; não criado para evitar duplicidade/alteração de recurso compartilhado | Alinhar com P3/grupo |
+| Contribuições | Sem nome/matrícula/autoria individual inventados | Preencher `CONTRIBUICOES.md` com dados reais |
 
-## Sequência recomendada
+## Resultados Databricks reportados
 
-1. **Agora:** preparar testes unitários de funções independentes em `src/control.py` e `src/reconciliation.py`; confirmar dependências e contratos sem acessar credenciais.
-2. **Em paralelo:** especificar as transformações Silver e preparar o texto de documentação/diagrama provisório; enviar o conteúdo de README para P3 integrar.
-3. **Após P3 publicar schemas:** ajustar testes de contrato e alinhar metadados/linhagem.
-4. **Após P1/P2 fornecerem Bronze:** implementar e executar `jobs/silver_job.py`, validar deduplicação, achatamento e explosão de arrays.
-5. **Após execução coordenada do pipeline:** capturar as três evidências reais; atualizar documentação para descrever o que foi efetivamente executado e registrar contribuições.
+- Runtime: Python 3.12 / PySpark, compute serverless.
+- Testes: 11 PASS, 0 FAIL; cobriram flatten, structs nulos, arrays cast/genres, elementos nulos, dedup, linhagem, entrada vazia, chave ausente/vazia, timestamp nulo e fluxo integrado.
+- Bronze movies: 23.539 linhas, 23.539 `_source_id` distintos, zero chaves nulas/vazias.
+- Silver: `movies` 23.539 linhas; `movies_cast` 91.346; `movies_genres` 49.897; quarentena 0.
+- Distribuição da principal: cast nulo/vazio/preenchido = 390/0/23.149; genres = 116/0/23.423.
+- Rerun da Silver: `IDEMPOTENTE=True`; contagens inalteradas; Bronze somente leitura.
 
-## Referências do repositório
+## Evidências do control log
 
-- `docs/TAREFAS.md`: escopo P1–P4, ordem sugerida, decisões fechadas e regras de colaboração/Git.
-- `trabalho_final_ingestao_moderna.md`: requisitos R1–R8, entregáveis, rubrica e bônus.
-- `docs/SAMPLE_MFLIX.md`: coleções, campos, riscos e observações de watermark.
-- `docs/ARQUITETURA.md` e `README.md`: esqueletos atuais; não tratar os exemplos/valores placeholder como arquitetura comprovada.
-- `CONTRIBUICOES.md`: registro individual ainda não preenchido.
+| Cenário | Execução | Resultado | Status |
+|---|---|---|---|
+| Full inicial — 6 coleções | `ea84a336-be2f-4f23-b00b-c1ba4b449357` | movies 23.539; comments 50.323; users 185; theaters 1.564; sessions 1; embedded_movies 1.500; todas SUCCESS | Registrado |
+| Incremental sem novidades — comments | `48dbe24b-dd03-4d47-b8f2-55883b14cabf`; `e331c78d-1243-4a3e-affc-8ecc46e9dce9` | lidos/gravados 0/0; SUCCESS | Registrado |
+| Incremental com novidades | — | Nenhuma execução com `qtd_lida_origem > 0` nos 16 registros lidos | Pendente |
+
+**Dependência para fechar a evidência:** inserção autorizada de documentos com data posterior à watermark no Mongo Atlas e execução coordenada P1/P2. Não foi inventada nem simulada.
+
+## Testes portados ainda a executar
+
+`tests/test_silver.py` cobre flatten e nulos, ausência de structs, deduplicação, quarentena, derivação de `_source_id` de `_id`, DataFrame vazio, explode separado de cast/genres e erros explícitos quando faltam chave/array. A execução local não ocorreu porque este ambiente não é o compute Databricks do notebook e não foi solicitado instalar/configurar PySpark; os 11 PASS citados acima são os resultados do notebook Genie Code, não deste arquivo pytest recém-portado.
+
+## Pendências e próximos passos
+
+1. Executar `tests/test_silver.py` num ambiente PySpark compatível e corrigir incompatibilidades do módulo/job com o runtime do projeto.
+2. Revisar `jobs/silver_job.py` com P2/P3; schema `silver_dev_p4` foi criado no workspace, mas schema final de produção ainda não foi definido.
+3. Coordenar com P1/P2 a carga incremental com dados novos para produzir a terceira evidência obrigatória.
+4. Alinhar com P3 a integração de `docs/README_P4_DRAFT.md` e decidir se dashboard e Lakeflow Job serão criados ou se as propostas bastam.
+5. Completar autoria/matrícula e histórico real em `CONTRIBUICOES.md`.
+
+## Contexto de organização
+
+As instruções do grupo atribuem à P4 testes, README (compartilhado sob titularidade P3), arquitetura, evidências e job Silver; o trabalho selecionou também bônus de Silver/testes/observabilidade/orquestração. O dashboard e a orquestração continuam decisões coordenadas com P3/grupo.
