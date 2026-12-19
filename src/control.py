@@ -142,7 +142,10 @@ def write_ingestion_log(
     """Persiste o registro de auditoria da execução na tabela de controle."""
     duration = round((end_time - start_time).total_seconds(), 3)
     safe_error = mensagem_erro[:2000] if mensagem_erro else None
-
+    parts = control_table.split(".")
+    if len(parts) >= 2:
+        schema_prefix = ".".join(parts[:-1])
+        spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema_prefix}")
     log_df = spark.createDataFrame(
         [
             (
