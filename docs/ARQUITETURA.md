@@ -1,94 +1,45 @@
-# Arquitetura — Ingestão sample_mflix
+# Arquitetura — Ingestão moderna `sample_mflix`
 
-> Documente aqui a arquitetura **real** da sua solução.
-> O diagrama abaixo é um ponto de partida — substitua pelo da sua implementação.
-
----
-
-## Fluxo esperado
+Este diagrama descreve o fluxo verificado nos notebooks e no schema observado em 19/12/2026. Silver é uma camada aditiva de desenvolvimento criada pela P4; `silver_dev_p4` não é ainda o nome final de produção.
 
 ```mermaid
 flowchart LR
-    subgraph ORIGEM
-        M[(MongoDB Atlas\nsample_mflix)]
-    end
-
-    subgraph DATABRICKS["Databricks — Unity Catalog"]
-        direction TB
-        L["Landing Volume\n(arquivos brutos)"]
-        A["Autoloader\nfile_arrived trigger"]
-        B[("Bronze\n(Delta — append only)")]
-        C[("control_ingestion_log")]
-        L --> A --> B
-        A --> C
-    end
-
-    M -->|"extração\n(notebook 03)"| L
+  M[(MongoDB Atlas\nsample_mflix)] -->|extractor parametrizado\nfull/incremental + watermark| L[(Unity Catalog Volume\nlanding.mflix\nJSONL gzip por coleção/run)]
+  L -->|bronze_job\nSpark JSON PERMISSIVE\ninferSchema| B[(Delta Bronze\nbronze.movies/comments/users/\ntheaters/sessions/embedded_movies)]
+  B -->|Silver P4\nvalidar chave → dedup → flatten| S[(Delta Silver dev\nsilver_dev_p4.movies)]
+  S --> C[(Silver filha\nmovies_cast)]
+  S --> G[(Silver filha\nmovies_genres)]
+  B -->|rastreabilidade| Q[(bronze.control_ingestion_log)]
+  S -. métricas .-> O[Dashboard AI/BI\nproposta; não criado]
+  W[Lakeflow Job Silver\nproposta; não criado] -. orquestra .-> S
 ```
 
----
+## Ingestão e Bronze
 
-## Camadas
+- Catálogo observado: `t4_ingestao_moderna`; schemas `landing` e `bronze`.
+- Landing: Volume `t4_ingestao_moderna.landing.mflix`, subdiretórios por coleção e execução.
+- O loader lê JSONL gzip via Spark com modo `PERMISSIVE` e `inferSchema`, materializando colunas de negócio/structs/arrays diretamente, sem coluna documento bruto `VARIANT`.
+- Bronze Delta inclui `_source_id` e metadados `_ingestion_id`, `_ingestion_timestamp`, `_source_path`, `_load_type`, `_ingestion_date`. Não há `_record_hash` no schema observado.
+- P2/P3 confirmaram que essa estrutura permanece; Silver se adapta à Bronze atual. A Bronze é somente leitura para a P4.
+- Controle em `t4_ingestao_moderna.bronze.control_ingestion_log`, com status, quantidades, watermarks e tempos.
 
-### Landing
-- Volume no Unity Catalog: `<catalog>.landing.mflix`
-- Arquivos depositados pelo job de extração
-- Um arquivo por coleção por execução
-- Nomenclatura: `<collection>/<collection>_<timestamp>.<formato>`
+## Silver P4 — desenvolvimento
 
-### Bronze
-- Tabela Delta registrada no Unity Catalog: `<catalog>.bronze.<collection>`
-- Append-only — sem transformação de negócio
-- Particionada por `_ingestion_date`
-- Colunas de rastreabilidade obrigatórias (R4 do enunciado)
+Origem `t4_ingestao_moderna.bronze.movies`; destino observado e materializado `t4_ingestao_moderna.silver_dev_p4`:
 
-### Control
-- Tabela `<catalog>.bronze.control_ingestion_log`
-- Uma linha por execução por coleção
+| Tabela | Granularidade |
+|---|---|
+| `movies` | Uma linha por `_source_id`; imdb/tomatoes achatados; arrays originais preservados; metadados de linhagem preservados |
+| `movies_cast` | Uma linha por filme/elemento de elenco; `explode_outer` separado |
+| `movies_genres` | Uma linha por filme/gênero; `explode_outer` separado |
+| `quarantine_movies` | Linhas sem `_source_id` válido; contabilizadas e mantidas à parte |
 
----
+O job em `jobs/silver_job.py` escreve apenas no schema de desenvolvimento `silver_dev_p4`: primeira criação aditiva, `MERGE` por `_source_id` para `movies` nas execuções seguintes e rebuild determinístico das tabelas filhas/quarentena. O schema/nome de produção final ainda deve ser acordado pelo grupo.
 
-## Decisões técnicas (preencha)
+## Observabilidade e orquestração
 
-**Formato dos arquivos na landing:**
-```
-Decisão: ...
-Justificativa: ...
-```
+As agregações de control log foram inspecionadas no notebook. Um dashboard AI/BI e um Lakeflow Job dedicado à Silver ainda não foram criados; são propostas de bônus sujeitas a alinhamento com P3/grupo para evitar duplicidade e estabelecer owner, compute e gatilho. Não existe evidência de job agendado no inventário do workspace informado pelo Genie Code.
 
-**Trigger do job Bronze:**
-```
-Decisão: [file_arrived / scheduled / continuous]
-Justificativa: ...
-```
+## Resultados e limitações
 
-**Estratégia de idempotência na Bronze:**
-```
-Decisão: ...
-Justificativa: ...
-```
-
-**Tratamento de schema drift:**
-```
-Decisão: ...
-Justificativa: ...
-```
-
-**Modos de carga por coleção:**
-
-| Coleção | Modo | Watermark field | Justificativa |
-|---|---|---|---|
-| movies | | | |
-| comments | | | |
-| users | | | |
-| theaters | | | |
-| sessions | | | |
-| embedded_movies | | | |
-
----
-
-## Diagrama da sua solução
-
-```
-[ substitua pelo diagrama real ]
-```
+Resultados medidos no workspace em 19/12/2026 estão em [evidencias/RELATORIO_P4_GENIE_CODE.md](./evidencias/RELATORIO_P4_GENIE_CODE.md). A evidência incremental com registros novos continua pendente de inserção autorizada de dados na fonte. Os resultados do notebook são específicos daquela execução/workspace e não substituem revalidação após futuras alterações.
