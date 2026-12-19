@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "enabled": true,
+    "load_type": "full",
+    "watermark_field": null,
+    "watermark_type": null,
+    "watermark_initial": null,
+    "projection_exclude": [],
+    "batch_size": 5000,
+    "records_per_file": 10000,
+    "allow_empty": false,
+    "include_missing_watermark_on_full": false
+  },
+  "collections": [
+    {"name": "movies", "load_type": "incremental", "watermark_field": "lastupdated",
+     "watermark_type": "string", "batch_size": 2000, "records_per_file": 5000,
+     "include_missing_watermark_on_full": true},
+    {"name": "comments", "load_type": "incremental", "watermark_field": "date",
+     "watermark_type": "isodate", "batch_size": 5000, "records_per_file": 10000},
+    {"name": "users", "load_type": "full", "projection_exclude": ["password"],
+     "batch_size": 1000},
+    {"name": "theaters", "load_type": "full", "batch_size": 1000},
+    {"name": "sessions", "load_type": "full", "projection_exclude": ["jwt"],
+     "batch_size": 500, "allow_empty": true},
+    {"name": "embedded_movies", "load_type": "full",
+     "projection_exclude": ["plot_embedding"], "batch_size": 500, "records_per_file": 2000}
+  ]
+}
