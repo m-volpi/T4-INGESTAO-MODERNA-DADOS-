@@ -1,4 +1,12 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# dependencies = [
+#   "pymongo",
+#   "pyyaml",
+# ]
+# ///
 # MAGIC %pip install pymongo pyyaml
 
 # COMMAND ----------
