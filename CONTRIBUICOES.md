@@ -6,7 +6,7 @@
 |--------|-----------|--------|--------------------------|
 | | | P1 — Extração | `src/extractor.py`, `jobs/ingestion_job.py`, setup de secrets, técnicas do R2 |
 | | | P2 — Bronze | `src/loader.py`, `jobs/bronze_job.py`, schema drift (R7), idempotência (R3) |
-| | | P3 — Controle | `src/schemas.py`, `src/control.py`, `src/reconciliation.py`, watermark, dashboard |
+|Maria Gleiciane A L D S |2653001 | P3 — Controle | `src/schemas.py`, `src/control.py`, src/reconciliation.py, watermark, dashboard |
 | | | P4 — Silver/Docs | `tests/`, `README.md`, `docs/ARQUITETURA.md`, evidências, `jobs/silver_job.py` |
 
 > Detalhamento do escopo de cada frente em [docs/TAREFAS.md](docs/TAREFAS.md).
