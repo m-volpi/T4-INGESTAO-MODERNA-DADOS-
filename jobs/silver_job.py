@@ -1,7 +1,7 @@
-"""Databricks job/notebook source to materialize the P4 Silver development tables.
+"""Databricks job/notebook source to materialize the P4 Silver tables.
 
 This file is designed to run as a Databricks notebook source (uses `spark`, `dbutils`).
-It reads Bronze only and writes only to the additive development schema silver_dev_p4.
+It reads Bronze only and targets the project Silver schema.
 """
 
 import os
@@ -20,15 +20,15 @@ from silver import child_projection, prepare_movies
 
 dbutils.widgets.text("catalog", "t4_ingestao_moderna", "Catalog")
 dbutils.widgets.text("bronze_schema", "bronze", "Bronze schema")
-dbutils.widgets.text("silver_schema", "silver_dev_p4", "Development Silver schema")
+dbutils.widgets.text("silver_schema", "silver", "Silver schema")
 CATALOG = dbutils.widgets.get("catalog").strip()
 BRONZE_SCHEMA = dbutils.widgets.get("bronze_schema").strip()
 SILVER_SCHEMA = dbutils.widgets.get("silver_schema").strip()
 
 if not all(value.replace("_", "").isalnum() for value in (CATALOG, BRONZE_SCHEMA, SILVER_SCHEMA)):
     raise ValueError("Catalog and schema widgets must contain only letters, digits, or underscores")
-if SILVER_SCHEMA != "silver_dev_p4":
-    raise ValueError("This development job may only write to the approved silver_dev_p4 schema")
+if SILVER_SCHEMA != "silver":
+    raise ValueError("This project job is configured to write only to the silver schema")
 
 BRONZE_TABLE = f"{CATALOG}.{BRONZE_SCHEMA}.movies"
 SILVER_ROOT = f"{CATALOG}.{SILVER_SCHEMA}"
@@ -57,7 +57,7 @@ else:
         condition="s._ingestion_timestamp >= t._ingestion_timestamp"
     ).whenNotMatchedInsertAll().execute()
 
-# Child tables are deterministic rebuilds isolated in the new P4 development schema.
+# Child tables are deterministic rebuilds in the configured Silver schema.
 for dataframe, table in ((casts, CAST_TABLE), (genres, GENRES_TABLE), (invalid, QUARANTINE_TABLE)):
     mode = "overwrite" if spark.catalog.tableExists(table) else "errorifexists"
     dataframe.write.format("delta").mode(mode).saveAsTable(table)

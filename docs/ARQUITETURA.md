@@ -1,12 +1,12 @@
 # Arquitetura — Ingestão moderna `sample_mflix`
 
-Este diagrama descreve o fluxo verificado nos notebooks e no schema observado em 19/12/2026. Silver é uma camada aditiva de desenvolvimento criada pela P4; `silver_dev_p4` não é ainda o nome final de produção.
+Este diagrama descreve o fluxo verificado nos notebooks e no schema observado em 19/12/2026. Conforme a instrução mais recente, o destino Silver do projeto é o schema `silver`.
 
 ```mermaid
 flowchart LR
   M[(MongoDB Atlas\nsample_mflix)] -->|extractor parametrizado\nfull/incremental + watermark| L[(Unity Catalog Volume\nlanding.mflix\nJSONL gzip por coleção/run)]
   L -->|bronze_job\nSpark JSON PERMISSIVE\ninferSchema| B[(Delta Bronze\nbronze.movies/comments/users/\ntheaters/sessions/embedded_movies)]
-  B -->|Silver P4\nvalidar chave → dedup → flatten| S[(Delta Silver dev\nsilver_dev_p4.movies)]
+  B -->|Silver P4\nvalidar chave → dedup → flatten| S[(Delta Silver\nsilver.movies)]
   S --> C[(Silver filha\nmovies_cast)]
   S --> G[(Silver filha\nmovies_genres)]
   B -->|rastreabilidade| Q[(bronze.control_ingestion_log)]
@@ -23,9 +23,9 @@ flowchart LR
 - P2/P3 confirmaram que essa estrutura permanece; Silver se adapta à Bronze atual. A Bronze é somente leitura para a P4.
 - Controle em `t4_ingestao_moderna.bronze.control_ingestion_log`, com status, quantidades, watermarks e tempos.
 
-## Silver P4 — desenvolvimento
+## Silver P4
 
-Origem `t4_ingestao_moderna.bronze.movies`; destino observado e materializado `t4_ingestao_moderna.silver_dev_p4`:
+Origem `t4_ingestao_moderna.bronze.movies`; destino configurado `t4_ingestao_moderna.silver`:
 
 | Tabela | Granularidade |
 |---|---|
@@ -34,7 +34,7 @@ Origem `t4_ingestao_moderna.bronze.movies`; destino observado e materializado `t
 | `movies_genres` | Uma linha por filme/gênero; `explode_outer` separado |
 | `quarantine_movies` | Linhas sem `_source_id` válido; contabilizadas e mantidas à parte |
 
-O job em `jobs/silver_job.py` escreve apenas no schema de desenvolvimento `silver_dev_p4`: primeira criação aditiva, `MERGE` por `_source_id` para `movies` nas execuções seguintes e rebuild determinístico das tabelas filhas/quarentena. O schema/nome de produção final ainda deve ser acordado pelo grupo.
+O job em `jobs/silver_job.py` aponta para `silver`: primeira criação aditiva, `MERGE` por `_source_id` para `movies` nas execuções seguintes e rebuild determinístico das tabelas filhas/quarentena. A alteração do alvo não migra dados já materializados em execuções anteriores; execute e valide o job no schema `silver` antes de tratar os resultados históricos como resultados desse destino.
 
 ## Observabilidade e orquestração
 
