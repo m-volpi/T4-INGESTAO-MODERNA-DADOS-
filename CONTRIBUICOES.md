@@ -1,13 +1,13 @@
 # Registro de Contribuições
 
-## Grupo: `<preencher>` — Turma `<preencher>`
+## Turma T4
 
 | Membro | Matrícula | Frente | Contribuições principais |
 |--------|-----------|--------|--------------------------|
-| Marcelo Volpi | `<preencher>` | **P1 — Extração** | `src/extractor.py`, `src/config_loader.py`, `jobs/ingestion_job.py`, `config/collections.json`, `config/pipeline_config.yaml`, `notebooks/00_setup_secrets.py`; técnicas de uso de recursos (R2) e justificativas no README; estrutura inicial do repositório; consolidação das branches na `main` |
-| Sabrina Santos | `<preencher>` | **P2 — Bronze** | `src/loader.py`, `jobs/bronze_job.py`; leitura da landing, colunas de rastreabilidade, particionamento por `_ingestion_date` e quarentena de registros inválidos |
-| Gleiciane | `<preencher>` | **P3 — Controle** | `src/control.py`, `src/reconciliation.py`; `control_ingestion_log`, watermark incremental, reconciliação origem × destino e limiares de qualidade; dashboard de observabilidade |
-| Alessandro | `<preencher>` | **P4 — Silver e documentação** | `src/silver.py`, `jobs/silver_job.py`, `tests/test_silver.py`; normalização da camada Silver, documentação de arquitetura e evidências |
+| Luis Marcelo de Araujo Volpi | 2652601/9 | **P1 — Extração** | `src/extractor.py`, `src/config_loader.py`, `jobs/ingestion_job.py`, `config/collections.json`, `config/pipeline_config.yaml`, `notebooks/00_setup_secrets.py`; técnicas de uso de recursos (R2) e justificativas no README; estrutura inicial do repositório; consolidação das branches na `main` |
+| Sabrina dos Santos Alves | 2652832/1 | **P2 — Bronze** | `src/loader.py`, `jobs/bronze_job.py`; leitura da landing, colunas de rastreabilidade, particionamento por `_ingestion_date` e quarentena de registros inválidos |
+| Maria Gleiciane Araújo Lima dos Santos | 2653001/6 | **P3 — Controle** | `src/control.py`, `src/reconciliation.py`; `control_ingestion_log`, watermark incremental, reconciliação origem × destino e limiares de qualidade; dashboard de observabilidade |
+| Francisco Alessandro Carvalho Evaristo | 2652573/0 | **P4 — Silver e documentação** | `src/silver.py`, `jobs/silver_job.py`, `tests/test_silver.py`; normalização da camada Silver, documentação de arquitetura e evidências |
 
 > Escopo detalhado de cada frente em [docs/TAREFAS.md](docs/TAREFAS.md).
 
@@ -17,7 +17,7 @@
 
 Saída de `git log --oneline --no-merges --author="<nome>"` sobre a `main`.
 
-### Marcelo Volpi — P1
+### Luis Marcelo de Araujo Volpi — P1
 
 ```
 772b58d docs: explica load_type full na primeira carga de colecao incremental
@@ -33,20 +33,20 @@ bffbef3 docs: estrutura inicial do projeto e divisão de tarefas
 
 Mais os commits de merge que consolidaram as quatro frentes na `main`.
 
-### Sabrina Santos — P2
+### Sabrina dos Santos Alves — P2
 
 ```
 1bc54de Implementa carga Bronze com loader e bronze_job
 ```
 
-### Gleiciane — P3
+### Maria Gleiciane Araújo Lima dos Santos — P3
 
 ```
 ef8d4f3 fix: filtra apenas SUCCESS no watermark e cria schema no log
 3a1ea5e feat: implementa controle e reconciliacao do P3
 ```
 
-### Alessandro — P4
+### Francisco Alessandro Carvalho Evaristo — P4
 
 ```
 8675b28 feat: implementa camada silver e entregaveis P4
@@ -62,8 +62,8 @@ porque o Databricks e o GitHub usam perfis diferentes:
 
 | Integrante | Identidades no histórico |
 |---|---|
-| Marcelo Volpi | `m-volpi`, `Marcelo Volpi` |
-| Sabrina Santos | `sabrinassantoss`, `Sabrina Santos` |
+| Luis Marcelo de Araujo Volpi | `m-volpi`, `Marcelo Volpi` |
+| Sabrina dos Santos Alves | `sabrinassantoss`, `Sabrina Santos` |
 
 Ao auditar por autor, considere as duas formas. Exemplo:
 

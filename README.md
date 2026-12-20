@@ -1,7 +1,7 @@
 # Ingestão Moderna de Dados — `sample_mflix` → Bronze
 
 > Trabalho Final · Engenharia de Dados · Unifor
-> **Grupo:** `<preencher>` · **Turma:** `<preencher>`
+> **Turma:** T4
 
 Pipeline de ingestão que extrai as coleções do `sample_mflix` (MongoDB) e as
 materializa numa camada Bronze em Delta, com rastreabilidade por registro,
@@ -21,7 +21,7 @@ controle de execuções e carga incremental idempotente.
 
 ## Arquitetura
 
-> **TODO (P4):** diagrama + descrição. Versão completa em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+Diagrama completo e descrição das camadas em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 Fluxo em dois estágios:
 
@@ -35,18 +35,16 @@ MongoDB sample_mflix  →  Landing (JSONL no Volume)  →  Bronze (Delta)  →  
 
 ## Decisões técnicas
 
-> Cada linha abaixo precisa virar um parágrafo com a **justificativa** — é isso
-> que a rubrica avalia, não a decisão em si.
-
 | Tema | Decisão | Justificativa |
 |---|---|---|
-| Arquitetura | Dois estágios (landing + Autoloader) | *TODO* |
-| Formato da landing | *TODO* | *TODO* |
-| Schema drift (R7) | *TODO* | *TODO* |
-| Idempotência (R3) | *TODO* | *TODO* |
-| Persistência da watermark | *TODO* | *TODO* |
-| Particionamento da Bronze | *TODO* | *TODO* |
-| Nomenclatura catálogo/schema/tabela | *TODO* | *TODO* |
+| Arquitetura | Dois estágios: extração para uma landing, carga da landing para a Bronze | Separa *extract* de *load*. Uma falha na Bronze não exige reler o MongoDB, e a landing vira o registro imutável do que a origem devolveu naquele instante |
+| Formato da landing | JSON Lines com gzip, um documento por linha | O MongoDB é schemaless; JSON preserva a estrutura heterogênea sem impor esquema na extração. Uma linha por documento permite escrever em fatias e ler em paralelo |
+| Schema drift (R7) | Documento preservado íntegro, com coluna de *rescue* para o que não converter | Campo novo não quebra a carga, campo ausente não gera erro e tipo divergente não é forçado. O custo é empurrar tipagem e achatamento para a Silver |
+| Idempotência (R3) | Watermark persistida no log de controle; cada execução grava em diretório próprio na landing | Reexecutar não reprocessa o que já entrou, porque o filtro da origem parte da última marca bem-sucedida. Limitação conhecida descrita ao final |
+| Persistência da watermark | Derivada do próprio `control_ingestion_log`, sem tabela separada | Fonte única de verdade. Uma tabela paralela pode dessincronizar — avançar a marca numa execução que depois falhou causaria perda silenciosa |
+| Status que avança a watermark | Apenas `SUCCESS` | Em execução `PARTIAL` faltam registros no destino. Avançar a marca faria com que nunca mais fossem lidos |
+| Particionamento da Bronze | Por `_ingestion_date` | Alinha a partição à granularidade de carga: uma execução escreve em uma partição, e consultas por janela de ingestão podem podar arquivos |
+| Nomenclatura | `t4_ingestao_moderna.<camada>.<coleção>` | Catálogo nomeado pelo trabalho; um schema por camada (`landing`, `bronze`, `silver`); tabela com o nome da coleção de origem, sem renomear |
 
 ### Boas práticas de uso de recursos (R2)
 
@@ -160,13 +158,94 @@ e é exatamente o que o R6 proíbe.
 
 ### Limiares de reconciliação (R8)
 
-> Qual divergência dispara `PARTIAL` e qual dispara `FAILED`. *TODO (P3)*
+Ao final de cada coleção o pipeline compara a contagem na origem com a
+quantidade efetivamente gravada e classifica a execução:
+
+| Divergência | Status | Efeito |
+|---|---|---|
+| 0% | `SUCCESS` | Watermark avança |
+| acima de 0% e até 1% | `PARTIAL` | Watermark **não** avança; a coleção é relida na execução seguinte |
+| acima de 1% | `FAILED` | Watermark não avança e a execução termina com erro |
+
+A divergência conta apenas registros **faltantes**:
+
+```
+faltando = max(0, qtd_lida_origem - qtd_gravada_destino)
+divergencia_pct = faltando / qtd_lida_origem * 100
+```
+
+O `max(0, ...)` é deliberado. Documentos inseridos na origem entre a contagem e
+a leitura fazem a quantidade gravada superar a contagem — isso não é perda de
+dado, é corrida benigna, e não pode virar `PARTIAL`.
+
+Coleção vazia ou carga incremental sem novidades resulta em `SUCCESS` com
+quantidade zero, sem divisão por zero.
 
 ---
 
 ## Como executar
 
-> *TODO:* pré-requisitos, criação do secret scope, ordem dos jobs, parâmetros.
+### Pré-requisitos
+
+- Workspace Databricks com Unity Catalog e compute serverless
+- Acesso de leitura ao MongoDB com o banco `sample_mflix`
+
+### 1. Infraestrutura (uma vez)
+
+```sql
+CREATE CATALOG IF NOT EXISTS t4_ingestao_moderna;
+CREATE SCHEMA  IF NOT EXISTS t4_ingestao_moderna.landing;
+CREATE SCHEMA  IF NOT EXISTS t4_ingestao_moderna.bronze;
+CREATE SCHEMA  IF NOT EXISTS t4_ingestao_moderna.silver;
+CREATE VOLUME  IF NOT EXISTS t4_ingestao_moderna.landing.mflix;
+
+GRANT ALL PRIVILEGES ON CATALOG t4_ingestao_moderna TO `<cada integrante>`;
+```
+
+Ser dono do catálogo não concede acesso às tabelas criadas por outra pessoa —
+o `GRANT` acima é necessário para todos, inclusive para quem criou o catálogo.
+
+### 2. Secret scope (uma vez)
+
+Execute [`notebooks/00_setup_secrets.py`](notebooks/00_setup_secrets.py). Ele
+cria o scope `conn-db` e grava a URI na chave `cnn-mongodb-sampleflix`.
+
+A URI é informada **no widget**, em tempo de execução. Ela nunca aparece no
+código nem no arquivo versionado.
+
+### 3. Extração: origem → landing
+
+Execute [`jobs/ingestion_job.py`](jobs/ingestion_job.py).
+
+| Widget | Valores |
+|---|---|
+| `collections` | vazio para todas as 6, ou lista separada por vírgula |
+| `modo_carga` | `auto` (respeita `collections.json`), `full` ou `incremental` |
+
+### 4. Carga: landing → Bronze
+
+Execute [`jobs/bronze_job.py`](jobs/bronze_job.py).
+
+| Widget | Valores |
+|---|---|
+| `collections` | vazio para todas |
+| `source_run_id` | vazio usa a execução mais recente da landing |
+
+> Limpe o `source_run_id` entre execuções. Preenchido, ele reprocessa sempre a
+> mesma pasta.
+
+### 5. Silver (opcional)
+
+Execute [`jobs/silver_job.py`](jobs/silver_job.py).
+
+### Acompanhamento
+
+```sql
+SELECT collection, load_type, watermark_inicial, watermark_final,
+       qtd_lida_origem, qtd_gravada_destino, duracao_seg, status
+FROM t4_ingestao_moderna.bronze.control_ingestion_log
+ORDER BY start_time DESC;
+```
 
 **Credenciais:** a URI do MongoDB vive em um Databricks Secret Scope, criado por
 um notebook separado do projeto. Nenhuma credencial é versionada.
@@ -184,11 +263,11 @@ git log -p upstream/main..HEAD | grep "^+" | grep -nE "://[^/ ]*:[^@ ]*@"
 
 ## Evidências de execução
 
-| # | Execução | Evidência |
-|---|---|---|
-| 1 | Carga full inicial | *TODO* |
-| 2 | Incremental sem novidades | *TODO* |
-| 3 | Incremental com dados novos | *TODO* |
+| # | Execução | Resultado | Arquivo |
+|---|---|---|---|
+| 1 | Carga full inicial | 6 coleções, 77.119 documentos lidos e gravados, todas `SUCCESS` | [execucao_01_full_load.md](docs/evidencias/execucao_01_full_load.md) |
+| 2 | Incremental sem novidades | `comments` incremental, `qtd_lida_origem = 0`, `SUCCESS` | [execucao_02_incremental_sem_novidades.md](docs/evidencias/execucao_02_incremental_sem_novidades.md) |
+| 3 | Incremental com dados novos | 3 documentos inseridos na origem, 3 lidos; Bronze de 50.330 para 50.333 sem duplicação | [execucao_03_incremental_com_dados.md](docs/evidencias/execucao_03_incremental_com_dados.md) |
 
 Arquivos em [docs/evidencias/](docs/evidencias/).
 
@@ -196,9 +275,58 @@ Arquivos em [docs/evidencias/](docs/evidencias/).
 
 ## Limitações conhecidas
 
-> *TODO.* Seção valorizada: reconhecer limite é maturidade de engenharia.
-> Candidatos: watermark lexicográfica de `movies.lastupdated`, documentos sem o
-> campo de watermark, `plot_embedding` descartado, restrições do Free Edition.
+**Reexecução da Bronze sobre a mesma landing duplica registros.** A gravação em
+`src/loader.py` é `append`, protegida apenas por verificação do `_ingestion_id`
+do lote. Como cada execução gera um identificador novo, reprocessar a mesma
+pasta da landing insere os documentos outra vez. A proteção efetiva seria um
+`MERGE` por `(_source_id, _record_hash)`, que não chegou a ser implementado. As
+execuções de evidência foram conduzidas sem reprocessar pasta alguma, por isso
+nenhuma duplicação ocorreu — `COUNT(*)` e `COUNT(DISTINCT _source_id)` coincidem
+na Bronze.
+
+**A watermark de `movies` depende de comparação lexicográfica.** O campo
+`lastupdated` é string no formato `YYYY-MM-DD HH:MM:SS.nnnnnnnnn`, não ISODate.
+A comparação funciona porque o formato é de largura fixa, mas qualquer documento
+gravado em formato diferente ficaria fora da janela incremental sem gerar erro.
+
+**Documentos sem o campo de watermark entram só na carga inicial.** Em `movies`,
+documentos sem `lastupdated` são capturados pela primeira carga completa. Caso
+um documento assim seja inserido depois, ele não será visto pelas cargas
+incrementais, porque não há valor a comparar.
+
+**`plot_embedding` não é ingerido.** São cerca de 18 MB de vetores sem uso no
+escopo do trabalho. É a única exclusão motivada por custo, e não por segurança.
+
+**A origem é compartilhada.** O MongoDB utilizado é o fornecido pela disciplina
+e recebe inserções de outras turmas. As contagens variam entre execuções, e
+`movies` e `embedded_movies` divergem dos volumes de referência do enunciado —
+ver a seção seguinte.
+
+**Restrições do Databricks Free Edition.** Apenas compute serverless, um SQL
+warehouse 2X-Small e no máximo 5 tarefas de job concorrentes por conta. O
+controle de paralelismo é feito por configuração da pipeline, não por
+dimensionamento de cluster.
+
+**Interrupção acidental registrada no log.** A primeira tentativa de carga
+Bronze da evidência 1 foi interrompida manualmente e aparece como
+`bronze_movies` com status `FAILED` e zero registros. A linha foi mantida de
+propósito: demonstra que o `control_ingestion_log` registra falhas, não apenas
+sucessos.
+
+### Divergência entre a origem e os volumes do enunciado
+
+| Coleção | Enunciado | Medido | Situação |
+|---|---|---|---|
+| movies | ~21.000 | 23.539 | acima da referência |
+| comments | ~50.000 | 50.330 | dentro |
+| users | ~185 | 185 | exato |
+| theaters | ~1.500 | 1.564 | dentro |
+| sessions | ~1–10 | 1 | dentro |
+| embedded_movies | ~3.500 | **1.500** | menos da metade |
+
+Apenas `embedded_movies` está fora de qualquer margem razoável. A pipeline
+ingere o que a origem apresenta — a divergência é da fonte fornecida, não do
+processamento.
 
 ---
 

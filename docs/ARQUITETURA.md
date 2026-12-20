@@ -38,8 +38,8 @@ O job em `jobs/silver_job.py` escreve apenas no schema de desenvolvimento `silve
 
 ## Observabilidade e orquestração
 
-As agregações de control log foram inspecionadas no notebook. Um dashboard AI/BI e um Lakeflow Job dedicado à Silver ainda não foram criados; são propostas de bônus sujeitas a alinhamento com P3/grupo para evitar duplicidade e estabelecer owner, compute e gatilho. Não existe evidência de job agendado no inventário do workspace informado pelo Genie Code.
+As agregações do control log foram inspecionadas em notebook e um dashboard AI/BI sobre a tabela foi publicado pela frente P3. Não há Lakeflow Job agendado dedicado à Silver: a orquestração permanece manual, por execução dos notebooks na ordem documentada no README.
 
 ## Resultados e limitações
 
-Resultados medidos no workspace em 19/12/2026 estão em [evidencias/RELATORIO_P4_GENIE_CODE.md](./evidencias/RELATORIO_P4_GENIE_CODE.md). A evidência incremental com registros novos continua pendente de inserção autorizada de dados na fonte. Os resultados do notebook são específicos daquela execução/workspace e não substituem revalidação após futuras alterações.
+As três execuções obrigatórias estão registradas em [evidencias/](./evidencias/): [carga full inicial](./evidencias/execucao_01_full_load.md), [incremental sem novidades](./evidencias/execucao_02_incremental_sem_novidades.md) e [incremental com dados novos](./evidencias/execucao_03_incremental_com_dados.md). Os números são específicos daquelas execuções e do estado da origem em 18–19/12/2026; a origem é compartilhada e recebe inserções de outras turmas, portanto novas execuções podem apresentar contagens diferentes.
