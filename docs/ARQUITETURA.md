@@ -10,7 +10,7 @@ flowchart LR
   S --> C[(Silver filha\nmovies_cast)]
   S --> G[(Silver filha\nmovies_genres)]
   B -->|rastreabilidade| Q[(bronze.control_ingestion_log)]
-  S -. métricas .-> O[Dashboard AI/BI\nproposta; não criado]
+  S -. métricas .-> O[Dashboard AI/BI\npublicado pela P3]
   W[Lakeflow Job Silver\nproposta; não criado] -. orquestra .-> S
 ```
 
