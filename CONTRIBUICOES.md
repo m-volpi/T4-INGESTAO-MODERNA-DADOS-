@@ -6,7 +6,7 @@
 |--------|-----------|--------|--------------------------|
 | Marcelo Volpi | `<preencher>` | **P1 — Extração** | `src/extractor.py`, `src/config_loader.py`, `jobs/ingestion_job.py`, `config/collections.json`, `config/pipeline_config.yaml`, `notebooks/00_setup_secrets.py`; técnicas de uso de recursos (R2) e justificativas no README; estrutura inicial do repositório; consolidação das branches na `main` |
 | Sabrina Santos | `<preencher>` | **P2 — Bronze** | `src/loader.py`, `jobs/bronze_job.py`; leitura da landing, colunas de rastreabilidade, particionamento por `_ingestion_date` e quarentena de registros inválidos |
-| Gleiciane | `<preencher>` | **P3 — Controle** | `src/control.py`, `src/reconciliation.py`; `control_ingestion_log`, watermark incremental, reconciliação origem × destino e limiares de qualidade; dashboard de observabilidade |
+| Maria Gleiciane | 2653001 | **P3 — Controle** | `src/control.py`, `src/reconciliation.py`; `control_ingestion_log`, watermark incremental, reconciliação origem × destino e limiares de qualidade; dashboard de observabilidade |
 | Alessandro | `<preencher>` | **P4 — Silver e documentação** | `src/silver.py`, `jobs/silver_job.py`, `tests/test_silver.py`; normalização da camada Silver, documentação de arquitetura e evidências |
 
 > Escopo detalhado de cada frente em [docs/TAREFAS.md](docs/TAREFAS.md).
